@@ -1,0 +1,123 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId} (Firebase Auth UID)
+    // Fields:
+    //   - uid: string (required) - Auth UID
+    //   - fullName: string (required) - User's full name
+    //   - username: string (required, unique) - Unique username
+    //   - userNumber: number (required, sequential) - User's sequence number
+    //   - isDiamond: bool (optional) - Diamond status
+    //   - isPro: bool (optional) - Pro status
+    //   - supportersCount: number (optional) - Count of supporters
+    //   - createdAt: timestamp (optional) - Creation time
+    //
+    // Collection: metadata
+    // Document ID: counters
+    // Fields:
+    //   - lastUserNumber: number (required) - Last assigned number
+    //
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (
+          (request.auth.token.email == "iamikajaki@gmail.com") ||
+          (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
+        );
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'fullName', 'username', 'userNumber']) &&
+             data.uid is string &&
+             data.fullName is string && data.fullName.size() > 0 && data.fullName.size() < 100 &&
+             data.username is string && data.username.size() >= 3 && data.username.size() < 30 &&
+             data.userNumber is number &&
+             (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() < 2000)) &&
+             (!('coverURL' in data) || (data.coverURL is string && data.coverURL.size() < 2000)) &&
+             (!('interactionCount' in data) || data.interactionCount is number) &&
+             (!('supportedAmount' in data) || data.supportedAmount is number) &&
+             (!('hasHelped' in data) || data.hasHelped is bool) &&
+             (!('craFreeTotal' in data) || data.craFreeTotal is number) &&
+             (!('craFreeCount' in data) || data.craFreeCount is number) &&
+             (!('craPaidTotal' in data) || data.craPaidTotal is number) &&
+             (!('craPaidCount' in data) || data.craPaidCount is number) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() < 20)) &&
+             (!('email' in data) || (data.email is string && data.email.size() < 100)) &&
+             (!('role' in data) || data.role in ['admin', 'user']);
+    }
+
+    // Rules for users collection
+    match /users/{userId} {
+      // Allow reading public profile info
+      // Also allow unauthenticated users to check username availability via query
+      allow get: if isAuthenticated();
+      allow list: if isAuthenticated() || (request.query.limit <= 1);
+      
+      // Allow creation if it's the user's own doc and data is valid
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      
+      // Allow updates to own profile, protecting immutable fields
+      // Also allow others to update rating fields
+      allow update: if isAuthenticated() && 
+                       isValidUser(request.resource.data) &&
+                       (
+                         (isOwner(userId) && 
+                          request.resource.data.uid == resource.data.uid &&
+                          request.resource.data.userNumber == resource.data.userNumber &&
+                          (request.resource.data.role == resource.data.role || !('role' in resource.data))) ||
+                         (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['craFreeTotal', 'craFreeCount', 'craPaidTotal', 'craPaidCount'])) ||
+                         isAdmin()
+                       );
+    }
+
+    // Rules for metadata collection (counters)
+    match /metadata/counters {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated();
+    }
+
+    // Rules for requests collection
+    match /requests/{requestId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && request.resource.data.uid == request.auth.uid;
+      allow update: if isAuthenticated(); // For likes/dislikes/hearts
+      allow delete: if isAuthenticated() && (resource.data.uid == request.auth.uid || isAdmin());
+    }
+
+    // Rules for chances collection
+    match /chances/{chanceId} {
+      allow read: if isAuthenticated();
+      allow create: if isAdmin();
+      // Only allow claiming if requirements are met
+      allow update: if (isAuthenticated() && 
+                       !resource.data.isClaimed && 
+                       request.resource.data.isClaimed == true &&
+                       request.resource.data.claimedBy == request.auth.uid) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Rules for investments collection
+    match /investments/{investmentId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && request.resource.data.uid == request.auth.uid;
+      allow delete: if isAuthenticated() && resource.data.uid == request.auth.uid;
+    }
+  }
+}

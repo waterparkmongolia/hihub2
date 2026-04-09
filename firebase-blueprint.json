@@ -1,0 +1,113 @@
+{
+  "entities": {
+    "user": {
+      "title": "User",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "fullName": { "type": "string", "description": "User's full name" },
+        "username": { "type": "string", "description": "Unique username" },
+        "photoURL": { "type": "string", "description": "Profile image URL" },
+        "coverURL": { "type": "string", "description": "Cover image URL" },
+        "userNumber": { "type": "number", "description": "Sequential user number" },
+        "isDiamond": { "type": "boolean", "description": "Diamond status for new users" },
+        "isPro": { "type": "boolean", "description": "Pro membership status" },
+        "supportersCount": { "type": "number", "description": "Number of supporters" },
+        "superSupportCount": { "type": "number", "description": "Number of super supporters" },
+        "supportedAmount": { "type": "number", "description": "Total amount supported by this user" },
+        "interactionCount": { "type": "number", "description": "Total help/request interactions" },
+        "hasHelped": { "type": "boolean", "description": "Whether the user has helped at least once" },
+        "craFreeTotal": { "type": "number", "description": "Sum of free CRA ratings" },
+        "craFreeCount": { "type": "number", "description": "Number of free CRA ratings" },
+        "craPaidTotal": { "type": "number", "description": "Sum of paid CRA ratings" },
+        "craPaidCount": { "type": "number", "description": "Number of paid CRA ratings" },
+        "role": { "type": "string", "enum": ["admin", "user"], "description": "User role" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Account creation timestamp" }
+      },
+      "required": ["uid", "fullName", "username", "userNumber"]
+    },
+    "metadata": {
+      "title": "Metadata",
+      "description": "Global application metadata",
+      "type": "object",
+      "properties": {
+        "lastUserNumber": { "type": "number", "description": "Last assigned user number" }
+      }
+    },
+    "request": {
+      "title": "Help Request",
+      "description": "User help requests",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "username": { "type": "string" },
+        "userNumber": { "type": "number" },
+        "interactionCount": { "type": "number" },
+        "content": { "type": "string" },
+        "type": { "type": "string", "enum": ["free", "paid"] },
+        "amount": { "type": "number" },
+        "tier": { "type": "string", "enum": ["Basic", "Bronze", "Silver", "Gold", "Diamond"] },
+        "likes": { "type": "number" },
+        "dislikes": { "type": "number" },
+        "hearts": { "type": "number" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "userNumber", "content", "type", "tier"]
+    },
+    "chance": {
+      "title": "Chance",
+      "description": "Opportunities with requirements",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "minSupportedAmount": { "type": "number" },
+        "minCRARating": { "type": "number" },
+        "minInteractionCount": { "type": "number" },
+        "isClaimed": { "type": "boolean" },
+        "claimedBy": { "type": "string" },
+        "claimedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "minSupportedAmount", "minCRARating"]
+    },
+    "investment": {
+      "title": "Investment Request",
+      "description": "Requests for investment",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "username": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "targetAmount": { "type": "number" },
+        "equityOffered": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "title", "content", "targetAmount"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "user",
+      "description": "User profiles"
+    },
+    "/metadata/counters": {
+      "schema": "metadata",
+      "description": "Global counters"
+    },
+    "/requests/{requestId}": {
+      "schema": "request",
+      "description": "Help requests"
+    },
+    "/chances/{chanceId}": {
+      "schema": "chance",
+      "description": "Opportunities"
+    },
+    "/investments/{investmentId}": {
+      "schema": "investment",
+      "description": "Investment requests"
+    }
+  }
+}
